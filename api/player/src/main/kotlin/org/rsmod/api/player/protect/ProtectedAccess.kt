@@ -50,6 +50,7 @@ import org.rsmod.api.player.cinematic.Cinematic
 import org.rsmod.api.player.cinematic.MinimapState
 import org.rsmod.api.player.combatClearQueue
 import org.rsmod.api.player.dialogue.Dialogue
+import org.rsmod.api.player.events.publishAttackImpact
 import org.rsmod.api.player.hit.modifier.NoopPlayerHitModifier
 import org.rsmod.api.player.hit.modifier.PlayerHitModifier
 import org.rsmod.api.player.hit.modifier.StandardPlayerHitModifier
@@ -132,7 +133,9 @@ import org.rsmod.api.player.ui.ifSetModel
 import org.rsmod.api.player.ui.ifSetNpcHead
 import org.rsmod.api.player.ui.ifSetObj
 import org.rsmod.api.player.ui.ifSetPlayerHead
+import org.rsmod.api.player.ui.ifSetRotateSpeed
 import org.rsmod.api.player.ui.ifSetText
+import org.rsmod.api.player.ui.resetMessageboxChatState
 import org.rsmod.api.player.vars.VarPlayerIntMapDelegate
 import org.rsmod.api.player.vars.disarmRunAutoEnable
 import org.rsmod.api.player.vars.resyncVar
@@ -441,7 +444,7 @@ public class ProtectedAccess(
     }
 
     public fun transmog(npcType: String) {
-        player.transmog = ServerCacheManager.getNpc(npcType.asRSCM(RSCMType.NPC))
+        player.transmog = ServerCacheManager.getNpc(npcType)
     }
 
     public fun resetTransmog() {
@@ -1370,8 +1373,14 @@ public class ProtectedAccess(
     }
 
     /** @see [org.rsmod.api.player.stat.statRandom] */
-    public fun statRandom(stat: String, low: Int, high: Int, invisibleBoost: Int): Boolean {
-        return player.statRandom(random, stat, low, high, invisibleBoost)
+    public fun statRandom(
+        stat: String,
+        low: Int,
+        high: Int,
+        invisibleBoost: Int,
+        subject: String? = null,
+    ): Boolean {
+        return player.statRandom(random, stat, low, high, invisibleBoost, subject)
     }
 
     /** @see [org.rsmod.api.player.stat.statRandom] */
@@ -1380,8 +1389,9 @@ public class ProtectedAccess(
         low: Int,
         high: Int,
         invisibleLevels: InvisibleLevels,
+        subject: String? = null,
     ): Boolean {
-        return player.statRandom(random, stat, low, high, invisibleLevels)
+        return player.statRandom(random, stat, low, high, invisibleLevels, subject)
     }
 
     public fun isInCombat(): Boolean {
@@ -1791,6 +1801,10 @@ public class ProtectedAccess(
         return hit.resolvePlayerSource(context.playerList)
     }
 
+    internal fun publishAttackImpact(hit: Hit) {
+        context.eventBus.publishAttackImpact(player, hit, context.playerList)
+    }
+
     internal fun recordHitDamage(target: PathingEntity, hit: Hit, damage: Int) {
         hit.recordDamageOn(target, damage, context.playerList, context.npcList)
     }
@@ -2013,7 +2027,7 @@ public class ProtectedAccess(
      */
     public suspend fun delayBySeq(anim: String, extra: Int = 0) {
         val cycles =
-            ServerCacheManager.getAnim(anim.asRSCM(RSCMType.SEQ))?.totalDelay ?: (2 + extra)
+            ServerCacheManager.getAnim(anim)?.totalDelay ?: (2 + extra)
         require(cycles > 0) { "`cycles` must be greater than 0. (cycles=$cycles)" }
         val modal = player.ui.getModalOrNull("component.toplevel_osrs_stretch:mainmodal")
         player.delay(cycles)
@@ -2152,6 +2166,7 @@ public class ProtectedAccess(
         val modal = player.ui.getModalOrNull("component.chatbox:chatmodal")
         val input = coroutine.pause(ResumePauseButtonInput::class)
         resumePauseButtonWithProtectedAccess(input, modal, "component.messagebox:continue")
+        player.resetMessageboxChatState()
     }
 
     /**
@@ -2860,7 +2875,13 @@ public class ProtectedAccess(
      * This dialogue is meant to be used in a script sequence where the script itself will replace
      * or close the dialogue after a certain number of cycles.
      */
-    public fun chatNpcSpecificNp(title: String, type: String, mesanim: MesAnimType, text: String) {
+    public fun chatNpcSpecificNp(
+        title: String,
+        type: String,
+        mesanim: MesAnimType?,
+        text: String,
+        logInChat: Boolean = true,
+    ) {
         val alignment = context.alignment
         val pages = alignment.generateChatPageList(text)
         if (pages.size > 1) {
@@ -2868,9 +2889,10 @@ public class ProtectedAccess(
         }
         val (pgText, lineCount) = pages.first()
         val lineHeight = alignment.chatLineHeight(lineCount)
-        val chatanim = mesanim.splitGetAnim(lineCount)
-        val anim = ServerCacheManager.getAnim(chatanim) ?: return
-        player.ifChatNpcSpecific(title, type, pgText, anim, "", lineHeight, context.eventBus)
+        val anim = mesanim?.let {
+            ServerCacheManager.getAnim(it.splitGetAnim(lineCount)) ?: return
+        }
+        player.ifChatNpcSpecific(title, type, pgText, anim, "", lineHeight, context.eventBus, logInChat)
     }
 
     /**
@@ -3849,6 +3871,10 @@ public class ProtectedAccess(
 
     public fun ifSetModel(target: String, model: Int) {
         player.ifSetModel(target, model)
+    }
+
+    public fun ifSetRotateSpeed(target: String, xSpeed: Int, ySpeed: Int) {
+        player.ifSetRotateSpeed(target, xSpeed, ySpeed)
     }
 }
 

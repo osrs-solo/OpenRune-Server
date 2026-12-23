@@ -329,7 +329,10 @@ constructor(private val collision: CollisionFlagMap, private val xpMods: XpModif
         anim(shortcut.anim)
         delay(shortcut.ticks)
 
-        val failed = shortcut.fail?.let { !skillSuccess(it.low, it.high, player.agilityLvl) } == true
+        val failed =
+            shortcut.fail?.let {
+                !player.skillSuccess("stat.agility", it.low, it.high, player.agilityLvl)
+            } == true
         if (failed) {
             slip(shortcut.fail!!)
             return

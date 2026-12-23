@@ -61,12 +61,15 @@ data class ItemServerType(
     companion object {
         private val DEFAULT_OPTIONS: EntityOpsDefinition = EntityOpsBuilder().op(2, "Take").build()
 
-        /** Greegrees and a few tools say Hold rather than Wield, and still go in the weapon slot. */
+        /** Greegrees, some tools and Rada's blessing say Hold or Equip rather than Wield or Wear. */
         private val EQUIP_OPS: Set<String> = setOf("Wield", "Wear", "Hold", "Equip")
     }
 
-    val internalName
+    val gameval: String
         get() = RSCM.getReverseMapping(RSCMType.OBJ, id)
+
+    val internalName
+        get() = gameval
 
     var paramMap: ParamMap? = null
 

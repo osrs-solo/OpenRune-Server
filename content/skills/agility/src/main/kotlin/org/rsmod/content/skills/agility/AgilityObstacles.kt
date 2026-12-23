@@ -111,7 +111,7 @@ constructor(private val objRepo: ObjRepository, private val xpMods: XpModifiers)
         val dest = obstacle.landing.resolve(coords)
 
         val fail = obstacle.fail
-        if (fail != null && !skillSuccess(fail.low, fail.high, player.agilityLvl)) {
+        if (fail != null && !player.skillSuccess("stat.agility", fail.low, fail.high, player.agilityLvl)) {
             slip(fail)
             return
         }

@@ -8,7 +8,6 @@ dependencies {
     implementation(projects.api.db)
     implementation(projects.api.dbGateway)
     implementation(projects.api.generated)
-    implementation(projects.api.pluginCommons)
     implementation(projects.server.services)
     implementation(libs.rsprot.api)
     implementation(libs.jackson.databind)

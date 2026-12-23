@@ -982,6 +982,10 @@ target, same tick. `Odds` is `chance chancesIn outOf`, e.g. `poison(6, 1 chances
 respects toxin immunity and does nothing to an already-envenomed player. To roll it only when an
 attack lands, put it in the hit's `onHit(venom(1, 3))`.
 
+`poison(damage)` starts ongoing poison without an immediate hit. Its first hit is queued after
+30 ticks; upgrading an existing poison keeps the running timer. Immediate poison-type contact
+damage is separate: use `PlayerPoison.incidentalPoisonHit` from a Kotlin handler.
+
 #### `disablePrayers`
 
 ```kotlin
@@ -1869,7 +1873,7 @@ launched (see Effects reference for when that damage lands).
   dragonfire types, and the melee formula (with `meleeAttackType`) for `Melee` and `Typeless`.
   `minHit` is clamped into `0..max`.
 - `Accuracy` rolls melee accuracy (using `meleeAttackType`), ranged or magic accuracy by hit type;
-  `Typeless` always lands.
+  `Typeless` always lands. `kind = MagicAccuracy` rolls the npc magic attack against the target magic defence regardless of hit type, for typeless magic attacks (Brassican Mage); `kind = MagicalRanged` rolls ranged attack against magic defence.
 - Dragonfire hit types (`Dragonfire`, `DragonfireMetal`, `WyvernIce`) discard the rolled value: the
   interpreter takes the expression's maximum (`range.last` for `Roll`, the value for `Fixed`, the
   formula max for `NpcMaxHit`), reduces it with `DragonfireProtection.resolveMaxHit` for the
@@ -1958,7 +1962,7 @@ looked at. Actions of that rule apply in order:
 |---|---|---|
 | `cap(max, style = null)` | `IncomingAction.Cap` | `min(damage, max)` |
 | `scalePercent(percent, style = null)` | `IncomingAction.ScalePercent` | `damage * percent / 100` (integer division, truncates) |
-| `floorPercentOfMaxHit(percent, style)` | `IncomingAction.FloorPercentOfMaxHit` | If damage is below `ceil(maxHit * percent / 100)`, re-rolls it uniformly between that floor and the attacker's max hit. `style` is required and must be `Ranged` or `Melee` |
+| `floorPercentOfMaxHit(percent, style)` | `IncomingAction.FloorPercentOfMaxHit` | If damage is below `ceil(maxHit * percent / 100)`, raises it to that floor. `style` is required and must be `Ranged` or `Melee` |
 | `run(ability)` | `IncomingAction.Run` | None; runs the ability with the attacker as target, before the damage is settled |
 
 `style` filters a single action: an action with a style is skipped when the hit's engine style
@@ -2235,6 +2239,7 @@ when it is disposed (respawn, delete, `startEncounter`).
 | `removeLocs(locs, breakSpotanim = null)` | Removes a map you got from `encounter.releaseOwnedLocs()`, e.g. on a delay after death |
 | `spawnOwnedNpc(owner, type, tile, duration = Int.MAX_VALUE): Npc?` | Spawns and records an npc. Returns null if the type symbol does not resolve |
 | `clearOwnedNpcs(owner)` | Removes every owned npc still in the world |
+| `ownerOf(npc): Npc?` | The boss whose encounter owns `npc`, or null. For a summon that runs its own spec and needs its boss (Scorpia's guardians) |
 
 #### BossEncounter fields
 

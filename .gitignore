@@ -68,3 +68,6 @@ windows-master/
 
 # Fork-only notes; not part of upstream
 /docs/missing-content.md
+# Python bytecode from tools/scripts
+__pycache__/
+*.pyc

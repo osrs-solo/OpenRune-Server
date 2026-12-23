@@ -3,6 +3,7 @@ package org.rsmod.content.interfaces.prayer.tab.scripts
 import dev.openrune.rscm.RSCM
 import dev.openrune.rscm.RSCMType
 import jakarta.inject.Inject
+import org.rsmod.api.player.hook.PrayerEnableHook
 import org.rsmod.api.player.output.ClientScripts
 import org.rsmod.api.player.output.mes
 import org.rsmod.api.player.output.soundSynth
@@ -32,6 +33,7 @@ private constructor(
     private val repo: PrayerRepository,
     private val eventBus: EventBus,
     private val protectedAccess: ProtectedAccessLauncher,
+    private val enableHooks: Set<@JvmSuppressWildcards PrayerEnableHook>,
 ) : PluginScript() {
     override fun ScriptContext.startup() {
         for ((component, prayer) in repo.prayerComponents.map { RSCM.getReverseMapping(RSCMType.COMPONENT, it.key.packed) to it.value }) {
@@ -71,8 +73,6 @@ private constructor(
             return
         }
         if (player.prayerLvl == 0) {
-            // Note: This is probably implicitly called by some other function, but as of now, we do
-            // not know what that is.
             ClientScripts.pvpIconsComLevelRange(player, player.combatLevel)
             return
         }
@@ -85,16 +85,19 @@ private constructor(
         disableCollisions(prayer)
         vars[prayer.enabled] = 1
         soundSynth(prayer.sound)
+        ClientScripts.pvpIconsComLevelRange(player, player.combatLevel)
         enablePrayerDrain()
         enablePrayerStatRegen(prayer)
         if (prayer.overhead != null) {
             player.overheadIcon = prayer.overhead
         }
+        enableHooks.forEach { it.onEnable(player, prayer.enabled) }
     }
 
     private fun ProtectedAccess.disablePrayer(prayer: Prayer) {
         vars[prayer.enabled] = 0
         soundSynth("synth.cancel_prayer")
+        ClientScripts.pvpIconsComLevelRange(player, player.combatLevel)
         disablePrayerStatRegen(prayer)
         if (prayer.overhead != null && player.overheadIcon == prayer.overhead) {
             player.overheadIcon = null

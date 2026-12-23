@@ -11,6 +11,7 @@ import org.rsmod.api.invtx.invTransaction
 import org.rsmod.api.invtx.select
 import org.rsmod.api.invtx.swap
 import org.rsmod.api.invtx.transfer
+import org.rsmod.api.player.events.PlayerWornEvents
 import org.rsmod.api.player.events.interact.HeldEquipEvents
 import org.rsmod.api.player.hook.HeldEquipValidateHook
 import org.rsmod.api.player.righthand
@@ -44,11 +45,10 @@ constructor(
             // Cache objs to publish as events after successful transaction.
             val unequipObjs =
                 allWearpos.associateWith { pos ->
-                    into[pos.slot]?.let { id ->
-                        ServerCacheManager.getItems().values.firstOrNull { it.id == id.id }
-                    }
+                    into[pos.slot]?.let { obj -> ServerCacheManager.getItem(obj.id) }
                 }
             val unequipPrimary = into[primaryWearpos.slot] != null
+            var equippedCount = 0
 
             val transaction =
                 player.invTransaction(inventory, into) {
@@ -62,6 +62,7 @@ constructor(
                         transform = true,
                         mergeStacks = true,
                     )
+                    equippedCount = checkNotNull(worn.image[primaryWearpos.slot]).count
                     for (unequip in unequipWearpos) {
                         val wornObj = into[unequip.slot] ?: continue
                         transfer(
@@ -103,14 +104,19 @@ constructor(
                 }
             }
 
+            // A merge keeps the old stack in addition to the quantity transferred by the swap.
+            val mergedPrimary = equippedCount > (equipTransaction as TransactionResult.Ok).completed
             for ((wearpos, type) in unequipObjs) {
                 val unequipType = type ?: continue
+                if (wearpos == primaryWearpos && mergedPrimary) continue
                 val unequip = HeldEquipEvents.Unequip(player, wearpos, unequipType)
                 eventBus.publish(unequip)
+                eventBus.publishIfHeard { PlayerWornEvents.Unequip(player, unequipType, wearpos) }
             }
 
             val equip = HeldEquipEvents.Equip(player, invSlot, primaryWearpos, objType)
             eventBus.publish(equip)
+            eventBus.publishIfHeard { PlayerWornEvents.Equip(player, objType, primaryWearpos) }
 
             player.rebuildAppearance()
         }
